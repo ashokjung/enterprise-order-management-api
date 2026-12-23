@@ -1,0 +1,6 @@
+target/
+build.log
+.env
+.idea/
+*.iml
+.DS_Store

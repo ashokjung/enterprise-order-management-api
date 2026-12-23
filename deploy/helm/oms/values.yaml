@@ -1,0 +1,51 @@
+image:
+  repository: ""
+  # Set by deploy-helm.yml of github-actions-platform. Always deploy a digest to shared environments.
+  digest: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# Plain settings, see src/main/resources/application.yaml.
+config:
+  DB_URL: ""
+  RABBITMQ_HOST: ""
+  REDIS_HOST: ""
+  OIDC_ISSUER_URI: ""
+  OIDC_AUDIENCE: oms-api
+  CORS_ALLOWED_ORIGINS: ""
+  # 6 replicas x 15 connections = 90, below PostgreSQL's default limit of 100.
+  DB_POOL_SIZE: "15"
+  OTLP_ENABLED: "false"
+
+# Name of an existing Secret with DB_USERNAME, DB_PASSWORD, RABBITMQ_USERNAME, RABBITMQ_PASSWORD and REDIS_PASSWORD.
+# Create it with External Secrets or Sealed Secrets; never put passwords in values files.
+existingSecret: oms-secrets
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+  tlsSecret: ""
+
+networkPolicy:
+  enabled: true
+  # Namespaces that may call the service: the ingress controller and Prometheus.
+  allowedNamespaces: [ingress-nginx, monitoring]
+
+# Needs the Prometheus Operator.
+serviceMonitor:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    memory: 768Mi

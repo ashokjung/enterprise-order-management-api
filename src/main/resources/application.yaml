@@ -1,0 +1,105 @@
+spring:
+  application:
+    name: order-management
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/oms}
+    username: ${DB_USERNAME:oms}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # Pool size x instances must stay below PostgreSQL's max_connections.
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.batch_size: 50
+      hibernate.default_batch_fetch_size: 50
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:oms}
+    password: ${RABBITMQ_PASSWORD:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+      observation-enabled: true
+    listener:
+      simple:
+        concurrency: 4
+        max-concurrency: 8
+        prefetch: 10
+        observation-enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 500ms
+      timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/oms}
+          audiences: ${OIDC_AUDIENCE:oms-api}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+
+server:
+  shutdown: graceful
+  forward-headers-strategy: native
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      group:
+        readiness:
+          # RabbitMQ and Redis are left out on purpose: the outbox and the open rate limiter bridge their outages.
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:0.1}
+    export:
+      otlp:
+        enabled: ${OTLP_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  metrics:
+    tags:
+      application: order-management
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+oms:
+  # false: no token is needed and every caller is an administrator. Only for local use; "make up" and "make run" set it.
+  auth-enabled: ${AUTH_ENABLED:true}
+  # Set to "simulated" only for local use. Without a value a real PaymentGateway bean is required.
+  payment-gateway: ${PAYMENT_GATEWAY:}
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}

@@ -1,0 +1,13 @@
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 2
+
+image:
+  repository: docker.io/ashokjung/enterprise-order-management-api
+
+config:
+  DB_URL: jdbc:postgresql://postgres.oms-dev.svc:5432/oms
+  RABBITMQ_HOST: rabbitmq.oms-dev.svc
+  REDIS_HOST: redis.oms-dev.svc
+  OIDC_ISSUER_URI: https://login.dev.example.com/realms/oms
+  PAYMENT_GATEWAY: simulated

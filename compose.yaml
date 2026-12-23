@@ -1,0 +1,115 @@
+# Local development only. The passwords below protect nothing but containers on your own machine.
+#   docker compose up --build                            application and its dependencies, without login
+#   AUTH_ENABLED=true docker compose --profile auth up --build    the same with login through Keycloak
+#   docker compose --profile observability up --build    plus Prometheus, Grafana and Jaeger
+# Host ports can be changed in .env, see .env.example. "make help" lists shortcuts.
+name: oms
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *hardening
+    build: .
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/oms
+      DB_USERNAME: oms
+      DB_PASSWORD: local-only
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: local-only
+      REDIS_HOST: redis
+      PAYMENT_GATEWAY: simulated
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      # Tokens are issued for the address your machine uses; the keys are fetched inside the Docker network.
+      OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/oms
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/oms/protocol/openid-connect/certs
+      OTLP_ENABLED: ${OTLP_ENABLED:-false}
+      OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+      TRACING_SAMPLE_RATE: "1.0"
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_started}
+      keycloak: {condition: service_started, required: false}
+
+  postgres:
+    <<: *hardening
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: oms
+      POSTGRES_USER: oms
+      POSTGRES_PASSWORD: local-only
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5434}:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oms -d oms"]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    <<: *hardening
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: oms
+      RABBITMQ_DEFAULT_PASS: local-only
+    ports: ["127.0.0.1:${RABBITMQ_PORT:-5672}:5672", "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"]
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  redis:
+    <<: *hardening
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+
+  keycloak:
+    <<: *hardening
+    profiles: [auth]
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-only
+    ports: ["127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"]
+    volumes: ["./deploy/local/realm.json:/opt/keycloak/data/import/realm.json:ro"]
+
+  prometheus:
+    <<: *hardening
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./deploy/local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  grafana:
+    <<: *hardening
+    profiles: [observability]
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: local-only
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./deploy/local/grafana:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/dashboard.json:/var/lib/grafana/dashboards/oms.json:ro
+
+  jaeger:
+    <<: *hardening
+    profiles: [observability]
+    image: jaegertracing/jaeger:2.10.0
+    ports: ["127.0.0.1:16686:16686"]
+
+volumes:
+  postgres:
+  rabbitmq:

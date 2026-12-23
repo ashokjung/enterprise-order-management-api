@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "oms.name" . }}
+  labels:
+    {{- include "oms.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "oms.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,47 @@
+groups:
+  - name: oms
+    rules:
+      - alert: OmsDeadLetters
+        expr: sum by (consumer) (increase(oms_messages_dead_total[10m])) > 0
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $labels.consumer }} gave up on a message; an order may be stuck"
+          runbook: docs/07-operations.md#dead-letters
+      - alert: OmsOutboxStalled
+        expr: max(oms_outbox_oldest_age_seconds) > 60
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: Messages do not reach RabbitMQ
+          runbook: docs/07-operations.md#outbox-stalled
+      - alert: OmsOrdersTimedOut
+        expr: sum(increase(oms_orders_timedout_total[15m])) > 5
+        labels: {severity: ticket}
+        annotations:
+          summary: Many orders were cancelled by a timeout
+          runbook: docs/07-operations.md#stuck-orders
+      - alert: OmsHighErrorRate
+        expr: >
+          sum(rate(http_server_requests_seconds_count{application="order-management",status=~"5.."}[5m]))
+          / sum(rate(http_server_requests_seconds_count{application="order-management"}[5m])) > 0.01
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: More than 1% of requests fail
+          runbook: docs/07-operations.md#high-error-rate
+      - alert: OmsSlowRequests
+        expr: >
+          histogram_quantile(0.95, sum by (le)
+          (rate(http_server_requests_seconds_bucket{application="order-management",uri=~"/api/.*"}[5m]))) > 0.5
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: 95th percentile latency is above 500 ms
+          runbook: docs/07-operations.md#high-error-rate
+      - alert: OmsConnectionPoolExhausted
+        expr: max(hikaricp_connections_pending) > 0
+        for: 2m
+        labels: {severity: ticket}
+        annotations:
+          summary: Requests wait for a database connection
+          runbook: docs/07-operations.md#high-error-rate

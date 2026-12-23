@@ -1,0 +1,17 @@
+# PAYMENT_GATEWAY is missing on purpose: the application does not start until a real payment adapter exists.
+image:
+  repository: docker.io/ashokjung/enterprise-order-management-api
+
+config:
+  DB_URL: jdbc:postgresql://postgres.example.com:5432/oms?sslmode=verify-full
+  RABBITMQ_HOST: rabbitmq.example.com
+  REDIS_HOST: redis.example.com
+  OIDC_ISSUER_URI: https://login.example.com/realms/oms
+
+ingress:
+  enabled: true
+  host: orders.example.com
+  tlsSecret: orders-tls
+
+serviceMonitor:
+  enabled: true

@@ -1,0 +1,36 @@
+{
+  "realm": "oms",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {"name": "CUSTOMER"}, {"name": "ORDER_MANAGER"}, {"name": "INVENTORY_MANAGER"}, {"name": "FINANCE_ADMIN"}, {"name": "ADMIN"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "oms-local",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {"name": "sub", "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper",
+         "config": {"access.token.claim": "true"}},
+        {"name": "audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.custom.audience": "oms-api", "access.token.claim": "true"}},
+        {"name": "roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+         "config": {"claim.name": "roles", "jsonType.label": "String", "multivalued": "true", "access.token.claim": "true"}}
+      ]
+    }
+  ],
+  "users": [
+    {"username": "alice", "enabled": true, "emailVerified": true, "email": "alice@example.com", "firstName": "Alice", "lastName": "Local",
+     "credentials": [{"type": "password", "value": "local-only", "temporary": false}], "realmRoles": ["CUSTOMER"]},
+    {"username": "bob", "enabled": true, "emailVerified": true, "email": "bob@example.com", "firstName": "Bob", "lastName": "Local",
+     "credentials": [{"type": "password", "value": "local-only", "temporary": false}], "realmRoles": ["CUSTOMER"]},
+    {"username": "manager", "enabled": true, "emailVerified": true, "email": "manager@example.com", "firstName": "Mia", "lastName": "Local",
+     "credentials": [{"type": "password", "value": "local-only", "temporary": false}], "realmRoles": ["ADMIN"]}
+  ]
+}

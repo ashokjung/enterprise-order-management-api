@@ -19,8 +19,8 @@
 
   <properties>
     <java.version>25</java.version>
-    <springdoc.version>3.2.0</springdoc.version>
     <checkstyle.version>14.5.0</checkstyle.version>
+    <springdoc.version>3.3.0</springdoc.version>
   </properties>
 
   <!-- JaCoCo, Checkstyle and SpotBugs are run by github-actions-platform (and by build.sh) without plugin sections here. -->

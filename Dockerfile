@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The build stage always runs on the builder's own CPU type, so multi-platform images do not compile under emulation.
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-25 AS build
+FROM --platform=$BUILDPLATFORM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /src
 COPY pom.xml .
 RUN mvn -B -ntp dependency:go-offline
